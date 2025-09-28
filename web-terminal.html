@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Terminal</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background-color: #0a0a0a;
+            color: #00ff00;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .output {
+            flex: 1;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .input-line {
+            display: flex;
+            align-items: flex-start;
+            margin-top: 10px;
+        }
+
+        .prompt {
+            color: #00ff00;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .input-area {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #00ff00;
+            font-family: inherit;
+            font-size: inherit;
+            resize: none;
+            overflow: hidden;
+            min-height: 1.4em;
+            line-height: 1.4;
+        }
+
+        .input-area::placeholder {
+            color: #333;
+        }
+
+        .output-line {
+            margin-bottom: 5px;
+        }
+
+        .output-line.input {
+            color: #ffffff;
+        }
+
+        .output-line.output {
+            color: #00ff00;
+        }
+
+        .output-line.error {
+            color: #ff0000;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 1.2em;
+            background-color: #00ff00;
+            animation: blink 1s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="terminal">
+        <div class="output" id="output"></div>
+        <div class="input-line">
+            <span class="prompt">$</span>
+            <textarea class="input-area" id="input" placeholder="Type your expression and press Enter to execute, Shift+Enter for new line"></textarea>
+        </div>
+    </div>
+
+    <script>
+        class WebTerminal {
+            constructor() {
+                this.output = document.getElementById('output');
+                this.input = document.getElementById('input');
+                this.history = [];
+                this.historyIndex = -1;
+                
+                this.setupEventListeners();
+                this.addWelcomeMessage();
+            }
+
+            setupEventListeners() {
+                this.input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        if (e.shiftKey) {
+                            // Shift+Enter for new line
+                            e.preventDefault();
+                            const start = this.input.selectionStart;
+                            const end = this.input.selectionEnd;
+                            const value = this.input.value;
+                            this.input.value = value.substring(0, start) + '\n' + value.substring(end);
+                            this.input.selectionStart = this.input.selectionEnd = start + 1;
+                            this.autoResize();
+                        } else {
+                            // Enter to execute
+                            e.preventDefault();
+                            this.executeInput();
+                        }
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        this.navigateHistory(-1);
+                    } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        this.navigateHistory(1);
+                    }
+                });
+
+                this.input.addEventListener('input', () => {
+                    this.autoResize();
+                });
+
+                // Focus input on load
+                this.input.focus();
+            }
+
+            autoResize() {
+                this.input.style.height = 'auto';
+                this.input.style.height = this.input.scrollHeight + 'px';
+            }
+
+            addWelcomeMessage() {
+                this.addOutputLine('Web Terminal v1.0.0', 'output');
+                this.addOutputLine('Type expressions and press Enter to execute. Use Shift+Enter for multi-line input.', 'output');
+                this.addOutputLine('', 'output');
+            }
+
+            addOutputLine(text, type = 'output') {
+                const line = document.createElement('div');
+                line.className = `output-line ${type}`;
+                line.textContent = text;
+                this.output.appendChild(line);
+                this.scrollToBottom();
+            }
+
+            scrollToBottom() {
+                this.output.scrollTop = this.output.scrollHeight;
+            }
+
+            executeInput() {
+                const input = this.input.value.trim();
+                
+                if (input === '') {
+                    this.addOutputLine('', 'output');
+                    return;
+                }
+
+                // Add to history with 100 command limit
+                this.history.push(input);
+                if (this.history.length > 100) {
+                    this.history.shift(); // Remove oldest command
+                }
+                this.historyIndex = this.history.length;
+
+                // Display input
+                this.addOutputLine(`$ ${input}`, 'input');
+
+                // Echo the input (mock implementation)
+                const result = this.echoInput(input);
+                this.addOutputLine(result, 'output');
+
+                // Clear input
+                this.input.value = '';
+                this.autoResize();
+            }
+
+            echoInput(input) {
+                // Simple echo - return the input as-is
+                return input;
+            }
+
+            navigateHistory(direction) {
+                if (this.history.length === 0) return;
+
+                this.historyIndex += direction;
+                
+                if (this.historyIndex < 0) {
+                    this.historyIndex = 0;
+                } else if (this.historyIndex >= this.history.length) {
+                    this.historyIndex = this.history.length;
+                    this.input.value = '';
+                    this.autoResize();
+                    return;
+                }
+
+                this.input.value = this.history[this.historyIndex];
+                this.autoResize();
+            }
+        }
+
+        // Initialize the terminal when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new WebTerminal();
+        });
+    </script>
+</body>
+</html>
